@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { THEME } from "../theme";
 import { getMonthCalendarDays } from "../utils/date";
-import { calculateStreaks } from "../utils/streak";
+import { calculateStreaks, formatStreak } from "../utils/streak";
 import { formatFrequencyLabel } from "../utils/frequency";
 
 const WEEK_HEADERS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -59,7 +59,10 @@ export default function HabitDetailsModal({
   if (!habit) return null;
 
   const history = habit.history || {};
-  const { currentStreak, bestStreak } = calculateStreaks(history);
+  const { currentStreak, bestStreak, unit } = calculateStreaks(
+    history,
+    habit.frequency
+  );
   const totalCompleted = Object.values(history).filter(Boolean).length;
 
   const isCurrentMonth =
@@ -140,11 +143,15 @@ export default function HabitDetailsModal({
                 {/* Stats Row */}
                 <View style={styles.statsRow}>
                   <View style={styles.statBox}>
-                    <Text style={styles.statValue}>{currentStreak}d</Text>
+                    <Text style={styles.statValue}>
+                      {formatStreak(currentStreak, unit, true)}
+                    </Text>
                     <Text style={styles.statLabel}>CURRENT</Text>
                   </View>
                   <View style={styles.statBox}>
-                    <Text style={styles.statValue}>{bestStreak}d</Text>
+                    <Text style={styles.statValue}>
+                      {formatStreak(bestStreak, unit, true)}
+                    </Text>
                     <Text style={styles.statLabel}>BEST</Text>
                   </View>
                   <View style={styles.statBox}>

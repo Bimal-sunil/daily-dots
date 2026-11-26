@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { calculateStreaks } from "../utils/streak";
+import { calculateStreaks, formatStreak } from "../utils/streak";
 import { getTodayDateString } from "../utils/date";
 import { THEME } from "../theme";
 
@@ -13,10 +13,12 @@ export default function CompactHabitCard({
   const todayStr = getTodayDateString();
   const activeDate = selectedDate || todayStr;
   const isDoneOnDate = Boolean(habit.history && habit.history[activeDate]);
-  const { currentStreak } = calculateStreaks(habit.history || {});
+  const { currentStreak, unit } = calculateStreaks(
+    habit.history || {},
+    habit.frequency
+  );
 
-  const streakLabel =
-    currentStreak === 1 ? "1 day" : `${currentStreak} days`;
+  const streakLabel = formatStreak(currentStreak, unit, false);
 
   return (
     <View style={styles.card}>

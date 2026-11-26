@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { calculateStreaks } from "../utils/streak";
+import { calculateStreaks, formatStreak } from "../utils/streak";
 import { getTodayDateString } from "../utils/date";
 import { THEME } from "../theme";
 import { formatFrequencyLabel } from "../utils/frequency";
@@ -16,7 +16,10 @@ export default function HabitCard({
   const todayStr = getTodayDateString();
   const activeDate = selectedDate || todayStr;
   const isDoneOnDate = Boolean(habit.history && habit.history[activeDate]);
-  const { currentStreak, bestStreak } = calculateStreaks(habit.history || {});
+  const { currentStreak, bestStreak, unit } = calculateStreaks(
+    habit.history || {},
+    habit.frequency
+  );
 
   return (
     <View style={styles.card}>
@@ -46,11 +49,17 @@ export default function HabitCard({
           </Text>
           <View style={styles.streakRow}>
             <Text style={styles.streakText}>
-              CURR: <Text style={styles.streakValue}>{currentStreak}d</Text>
+              CURR:{" "}
+              <Text style={styles.streakValue}>
+                {formatStreak(currentStreak, unit, true)}
+              </Text>
             </Text>
             <Text style={styles.streakDivider}>|</Text>
             <Text style={styles.streakText}>
-              BEST: <Text style={styles.streakValue}>{bestStreak}d</Text>
+              BEST:{" "}
+              <Text style={styles.streakValue}>
+                {formatStreak(bestStreak, unit, true)}
+              </Text>
             </Text>
           </View>
           <View style={styles.metaRow}>
