@@ -87,15 +87,8 @@ export default function HabitCard({
         </TouchableOpacity>
       </View>
 
-      {/* Dot Matrix (tapping opens details) */}
-      <TouchableOpacity
-        onPress={() => onPress && onPress(habit)}
-        activeOpacity={0.9}
-        accessibilityRole="button"
-        accessibilityLabel={`View calendar for ${habit.name}`}
-      >
-        <DotGrid history={habit.history || {}} createdAt={habit.createdAt} />
-      </TouchableOpacity>
+      {/* Dot Matrix */}
+      <DotGrid history={habit.history || {}} createdAt={habit.createdAt} />
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useCallback, useRef } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Platform } from 'react-native';
 import { getWeeksGrid, getWeeksCountFromStart } from '../utils/date';
 import { THEME } from '../theme';
 
@@ -10,6 +10,7 @@ const DEFAULT_COLS = 12;
 export default function DotGrid({ history = {}, createdAt }) {
   const [colsCount, setColsCount] = useState(DEFAULT_COLS);
   const scrollRef = useRef(null);
+  const didInitialScrollRef = useRef(false);
 
   const handleLayout = useCallback((e) => {
     const width = e?.nativeEvent?.layout?.width;
@@ -72,11 +73,18 @@ export default function DotGrid({ history = {}, createdAt }) {
           <ScrollView
             ref={scrollRef}
             horizontal
+            nestedScrollEnabled
             showsHorizontalScrollIndicator={false}
+            decelerationRate="normal"
+            scrollEventThrottle={16}
+            style={Platform.OS === 'web' ? styles.webScroll : undefined}
             contentContainerStyle={styles.scrollGrid}
-            onContentSizeChange={() =>
-              scrollRef.current?.scrollToEnd({ animated: false })
-            }
+            onContentSizeChange={() => {
+              if (!didInitialScrollRef.current) {
+                didInitialScrollRef.current = true;
+                scrollRef.current?.scrollToEnd({ animated: false });
+              }
+            }}
           >
             {columns}
           </ScrollView>
@@ -110,6 +118,10 @@ const styles = StyleSheet.create({
   scrollGrid: {
     flexDirection: 'row',
     gap: DOT_GAP,
+  },
+  webScroll: {
+    WebkitOverflowScrolling: 'touch',
+    touchAction: 'pan-x',
   },
   column: {
     flexDirection: 'column',
