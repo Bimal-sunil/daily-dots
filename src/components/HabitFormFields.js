@@ -136,7 +136,10 @@ export default function HabitFormFields({
                   activeOpacity={0.8}
                 >
                   <Text
-                    style={[styles.chipText, selected && styles.chipTextActive]}
+                    style={[
+                      styles.dayChipText,
+                      selected && styles.chipTextActive,
+                    ]}
                   >
                     {d.label}
                   </Text>
@@ -279,6 +282,12 @@ const styles = StyleSheet.create({
     color: THEME.bg,
     fontWeight: "bold",
   },
+  dayChipText: {
+    fontFamily: THEME.fontFamily,
+    fontSize: 10,
+    color: THEME.bg,
+    fontWeight: "bold",
+  },
   chipTextActive: {
     color: THEME.bg,
   },
@@ -306,6 +315,7 @@ const styles = StyleSheet.create({
   dayChip: {
     flex: 1,
     paddingVertical: 7,
+    paddingHorizontal: 2,
     borderRadius: 5,
     borderWidth: 1,
     borderColor: "rgba(245, 245, 245, 0.3)",

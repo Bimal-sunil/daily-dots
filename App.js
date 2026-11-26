@@ -186,7 +186,7 @@ export default function App() {
 
         {/* Header */}
         <View style={styles.header}>
-          <View>
+          <View style={styles.headerTextCol}>
             <View style={styles.dayRow}>
               <Text style={styles.todayDay}>{dayNumberDisplay}</Text>
               {!isViewingToday && (
@@ -399,13 +399,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
+  headerTextCol: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 12,
+  },
   greetingText: {
     fontFamily: THEME.fontFamily,
-    fontSize: THEME.type.h4,
+    fontSize: 22,
+    lineHeight: 28,
+    marginTop: 2,
   },
   todayDate: {
     fontFamily: THEME.fontFamily,
-    fontSize: THEME.type.h5,
+    fontSize: 16,
     color: THEME.text,
     letterSpacing: 1,
   },
@@ -417,6 +424,7 @@ const styles = StyleSheet.create({
   dayRow: {
     flexDirection: "row",
     alignItems: "center",
+    flexWrap: "wrap",
     gap: 12,
   },
   todayBadge: {
@@ -435,6 +443,7 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 0,
   },
   addButton: {
     backgroundColor: THEME.accent,

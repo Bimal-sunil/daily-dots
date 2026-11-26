@@ -1,14 +1,15 @@
-import React, { useMemo, useState, useCallback } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { getWeeksGrid } from '../utils/date';
+import React, { useMemo, useState, useCallback, useRef } from 'react';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { getWeeksGrid, getWeeksCountFromStart } from '../utils/date';
 import { THEME } from '../theme';
 
 const DOT_SIZE = 14;
 const DOT_GAP = 5;
 const DEFAULT_COLS = 12;
 
-export default function DotGrid({ history = {} }) {
+export default function DotGrid({ history = {}, createdAt }) {
   const [colsCount, setColsCount] = useState(DEFAULT_COLS);
+  const scrollRef = useRef(null);
 
   const handleLayout = useCallback((e) => {
     const width = e?.nativeEvent?.layout?.width;
@@ -21,36 +22,71 @@ export default function DotGrid({ history = {} }) {
     }
   }, []);
 
+  const earliestDateStr = useMemo(() => {
+    const completedDates = Object.keys(history)
+      .filter((d) => Boolean(history[d]))
+      .sort();
+    const earliestHistory = completedDates[0];
+
+    if (createdAt && earliestHistory) {
+      return createdAt < earliestHistory ? createdAt : earliestHistory;
+    }
+    return earliestHistory || createdAt || null;
+  }, [history, createdAt]);
+
+  const totalWeeks = useMemo(
+    () => getWeeksCountFromStart(earliestDateStr, colsCount),
+    [earliestDateStr, colsCount]
+  );
+
+  const isScrollable = totalWeeks > colsCount;
+
   // Each entry in `weeks` is a column of 7 days (Sunday at index 0 -> Saturday at index 6)
-  const weeks = useMemo(() => getWeeksGrid(colsCount), [colsCount]);
+  const weeks = useMemo(() => getWeeksGrid(totalWeeks), [totalWeeks]);
+
+  const columns = weeks.map((week, colIdx) => (
+    <View key={colIdx} style={styles.column}>
+      {week.map((day) => {
+        const isDone = !day.isFuture && Boolean(history[day.dateStr]);
+
+        return (
+          <View
+            key={day.dateStr}
+            style={[
+              styles.dot,
+              isDone ? styles.dotFilled : styles.dotEmpty,
+              day.isToday && styles.dotToday,
+              day.isFuture && styles.dotFuture,
+            ]}
+          />
+        );
+      })}
+    </View>
+  ));
 
   return (
     <View style={styles.container}>
-      {/* 7 rows (Sun–Sat), dynamic columns fitting card width */}
-      <View style={styles.grid} onLayout={handleLayout}>
-        {weeks.map((week, colIdx) => (
-          <View key={colIdx} style={styles.column}>
-            {week.map((day) => {
-              const isDone = !day.isFuture && Boolean(history[day.dateStr]);
-
-              return (
-                <View
-                  key={day.dateStr}
-                  style={[
-                    styles.dot,
-                    isDone ? styles.dotFilled : styles.dotEmpty,
-                    day.isToday && styles.dotToday,
-                    day.isFuture && styles.dotFuture,
-                  ]}
-                />
-              );
-            })}
-          </View>
-        ))}
+      {/* 7 rows (Sun–Sat), scrollable horizontally when history exceeds card width */}
+      <View style={styles.gridWrapper} onLayout={handleLayout}>
+        {isScrollable ? (
+          <ScrollView
+            ref={scrollRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.scrollGrid}
+            onContentSizeChange={() =>
+              scrollRef.current?.scrollToEnd({ animated: false })
+            }
+          >
+            {columns}
+          </ScrollView>
+        ) : (
+          <View style={styles.grid}>{columns}</View>
+        )}
       </View>
 
       <View style={styles.footerRow}>
-        <Text style={styles.footerText}>{colsCount}w ago</Text>
+        <Text style={styles.footerText}>{totalWeeks}w ago</Text>
         <Text style={styles.footerText}>This week</Text>
       </View>
     </View>
@@ -62,11 +98,18 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
   },
+  gridWrapper: {
+    width: '100%',
+  },
   grid: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: DOT_GAP,
     width: '100%',
+  },
+  scrollGrid: {
+    flexDirection: 'row',
+    gap: DOT_GAP,
   },
   column: {
     flexDirection: 'column',

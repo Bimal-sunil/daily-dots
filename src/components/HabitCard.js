@@ -94,7 +94,7 @@ export default function HabitCard({
         accessibilityRole="button"
         accessibilityLabel={`View calendar for ${habit.name}`}
       >
-        <DotGrid history={habit.history || {}} />
+        <DotGrid history={habit.history || {}} createdAt={habit.createdAt} />
       </TouchableOpacity>
     </View>
   );

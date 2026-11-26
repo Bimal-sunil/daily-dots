@@ -99,6 +99,34 @@ export function getWeeksGrid(weeksCount = 5, baseDate = new Date()) {
   return weeks;
 }
 
+// Returns how many Sunday-aligned weeks exist from startDateStr to baseDate (at least minWeeks)
+export function getWeeksCountFromStart(
+  startDateStr,
+  minWeeks = 12,
+  baseDate = new Date()
+) {
+  if (!startDateStr) return minWeeks;
+  const [y, m, d] = startDateStr.split('-').map(Number);
+  if (!y || !m || !d) return minWeeks;
+
+  const startDate = new Date(y, m - 1, d);
+  startDate.setHours(0, 0, 0, 0);
+  const startSunday = new Date(startDate);
+  startSunday.setDate(startDate.getDate() - startDate.getDay());
+
+  const current = new Date(baseDate);
+  current.setHours(0, 0, 0, 0);
+  const currentSunday = new Date(current);
+  currentSunday.setDate(current.getDate() - current.getDay());
+
+  const diffDays = Math.round(
+    (currentSunday.getTime() - startSunday.getTime()) / (1000 * 60 * 60 * 24)
+  );
+  const weeksCount = Math.floor(diffDays / 7) + 1;
+
+  return Math.max(minWeeks, weeksCount);
+}
+
 // Returns calendar cells (leading nulls + day objects) for a given year & 0-indexed month (Sun–Sat)
 export function getMonthCalendarDays(year, month) {
   const firstDay = new Date(year, month, 1);

@@ -80,7 +80,7 @@ export default function WeekStrip({ selectedDate, onSelectDate, habits = [] }) {
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 4,
     paddingTop: 8,
     paddingBottom: 12,
     marginBottom: 4,
@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    gap: 6,
+    gap: 2,
   },
   dayItem: {
     flex: 1,
