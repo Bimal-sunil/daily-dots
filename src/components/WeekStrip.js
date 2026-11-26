@@ -51,8 +51,6 @@ export default function WeekStrip({ selectedDate, onSelectDate, habits = [] }) {
                   size={42}
                   total={totalHabits}
                   completed={completedCount}
-                  isSelected={isSelected}
-                  isToday={isToday}
                 />
                 <Text style={styles.dayNumber}>
                   {day.dayNumber}
@@ -117,9 +115,6 @@ const styles = StyleSheet.create({
     width: "100%",
     includeFontPadding: false,
     textAlignVertical: "center",
-  },
-  dayNumberSelected: {
-    color: THEME.bg, // #F5F5F5 light text
   },
   dayText: {
     fontFamily: THEME.fontFamily,

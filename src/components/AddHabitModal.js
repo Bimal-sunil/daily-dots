@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Modal,
   View,
@@ -8,62 +8,20 @@ import {
   KeyboardAvoidingView,
   TouchableWithoutFeedback,
   ScrollView,
-  Keyboard,
-  LayoutAnimation,
   Platform,
-  UIManager,
 } from "react-native";
 import { THEME } from "../theme";
 import { normalizeFrequency } from "../utils/frequency";
+import { useKeyboardVisible } from "../utils/useKeyboardVisible";
 import HabitFormFields from "./HabitFormFields";
-
-if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 export default function AddHabitModal({ visible, onClose, onAdd }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [time, setTime] = useState("");
   const [frequency, setFrequency] = useState(() => normalizeFrequency(null));
-  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
-
-  useEffect(() => {
-    const showSub = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
-      () => {
-        if (Platform.OS !== "web") {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          setIsKeyboardVisible(true);
-        }
-      }
-    );
-    const hideSub = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
-      () => {
-        if (Platform.OS !== "web") {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          setIsKeyboardVisible(false);
-        }
-      }
-    );
-
-    let removeViewport = () => {};
-    if (Platform.OS === "web" && typeof window !== "undefined" && window.visualViewport) {
-      const handleResize = () => {
-        const isKeyboardOpen = window.visualViewport.height < window.innerHeight * 0.82;
-        setIsKeyboardVisible(isKeyboardOpen);
-      };
-      window.visualViewport.addEventListener("resize", handleResize);
-      removeViewport = () => window.visualViewport.removeEventListener("resize", handleResize);
-    }
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-      removeViewport();
-    };
-  }, []);
+  const { isKeyboardVisible, handleFocus, handleBlur, resetKeyboard } =
+    useKeyboardVisible();
 
   const resetForm = () => {
     setName("");
@@ -72,20 +30,10 @@ export default function AddHabitModal({ visible, onClose, onAdd }) {
     setFrequency(normalizeFrequency(null));
   };
 
-  const handleWebBlur = () => {
-    if (Platform.OS === "web") {
-      setTimeout(() => {
-        if (!window.visualViewport || window.visualViewport.height >= window.innerHeight * 0.82) {
-          setIsKeyboardVisible(false);
-        }
-      }, 100);
-    }
-  };
-
   const handleSubmit = () => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    Keyboard.dismiss();
+    resetKeyboard();
     onAdd({
       name: trimmed,
       description: description.trim(),
@@ -93,14 +41,12 @@ export default function AddHabitModal({ visible, onClose, onAdd }) {
       frequency,
     });
     resetForm();
-    setIsKeyboardVisible(false);
     onClose();
   };
 
   const handleCancel = () => {
-    Keyboard.dismiss();
+    resetKeyboard();
     resetForm();
-    setIsKeyboardVisible(false);
     onClose();
   };
 
@@ -143,8 +89,8 @@ export default function AddHabitModal({ visible, onClose, onAdd }) {
                     onChangeTime={setTime}
                     frequency={frequency}
                     onChangeFrequency={setFrequency}
-                    onFocusField={() => setIsKeyboardVisible(true)}
-                    onBlurField={handleWebBlur}
+                    onFocusField={handleFocus}
+                    onBlurField={handleBlur}
                     onSubmitName={handleSubmit}
                     autoFocusName
                   />

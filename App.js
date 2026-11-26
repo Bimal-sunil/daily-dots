@@ -460,10 +460,6 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 110,
   },
-  tabHeaderSection: {
-    marginBottom: 16,
-    paddingHorizontal: 4,
-  },
   habitsHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",

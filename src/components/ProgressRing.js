@@ -17,8 +17,6 @@ export default function ProgressRing({
   size = 42,
   total = 0,
   completed = 0,
-  isSelected = false,
-  isToday = false,
 }) {
   const svgXml = useMemo(() => {
     const cx = size / 2;
@@ -58,7 +56,7 @@ export default function ProgressRing({
     return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" fill="none" xmlns="http://www.w3.org/2000/svg">
       ${elements.join('\n      ')}
     </svg>`;
-  }, [size, total, completed, isSelected, isToday]);
+  }, [size, total, completed]);
 
   // Web: Native HTML SVG injection (immune to react-native-web CSS quirks)
   if (Platform.OS === 'web') {

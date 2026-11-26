@@ -3,24 +3,17 @@ import {
   Modal,
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
   TouchableWithoutFeedback,
   ScrollView,
-  Keyboard,
-  LayoutAnimation,
   Platform,
-  UIManager,
 } from "react-native";
 import { THEME } from "../theme";
 import { normalizeFrequency } from "../utils/frequency";
+import { useKeyboardVisible } from "../utils/useKeyboardVisible";
 import HabitFormFields from "./HabitFormFields";
-
-if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 export default function EditHabitModal({
   visible,
@@ -33,7 +26,8 @@ export default function EditHabitModal({
   const [description, setDescription] = useState("");
   const [time, setTime] = useState("");
   const [frequency, setFrequency] = useState(() => normalizeFrequency(null));
-  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  const { isKeyboardVisible, handleFocus, handleBlur, resetKeyboard } =
+    useKeyboardVisible();
 
   useEffect(() => {
     if (habit) {
@@ -44,65 +38,16 @@ export default function EditHabitModal({
     }
   }, [habit]);
 
-  useEffect(() => {
-    const showSub = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
-      () => {
-        if (Platform.OS !== "web") {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          setIsKeyboardVisible(true);
-        }
-      }
-    );
-    const hideSub = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
-      () => {
-        if (Platform.OS !== "web") {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          setIsKeyboardVisible(false);
-        }
-      }
-    );
-
-    let removeViewport = () => {};
-    if (Platform.OS === "web" && typeof window !== "undefined" && window.visualViewport) {
-      const handleResize = () => {
-        const isKeyboardOpen = window.visualViewport.height < window.innerHeight * 0.82;
-        setIsKeyboardVisible(isKeyboardOpen);
-      };
-      window.visualViewport.addEventListener("resize", handleResize);
-      removeViewport = () => window.visualViewport.removeEventListener("resize", handleResize);
-    }
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-      removeViewport();
-    };
-  }, []);
-
   if (!habit) return null;
 
   const handleClose = () => {
-    Keyboard.dismiss();
-    setIsKeyboardVisible(false);
+    resetKeyboard();
     onClose();
-  };
-
-  const handleWebBlur = () => {
-    if (Platform.OS === "web") {
-      setTimeout(() => {
-        if (!window.visualViewport || window.visualViewport.height >= window.innerHeight * 0.82) {
-          setIsKeyboardVisible(false);
-        }
-      }, 100);
-    }
   };
 
   const handleSave = () => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    Keyboard.dismiss();
     onSave(habit.id, {
       name: trimmed,
       description: description.trim(),
@@ -113,7 +58,6 @@ export default function EditHabitModal({
   };
 
   const handleToggleArchive = () => {
-    Keyboard.dismiss();
     onToggleArchive(habit.id);
     handleClose();
   };
@@ -157,8 +101,8 @@ export default function EditHabitModal({
                     onChangeTime={setTime}
                     frequency={frequency}
                     onChangeFrequency={setFrequency}
-                    onFocusField={() => setIsKeyboardVisible(true)}
-                    onBlurField={handleWebBlur}
+                    onFocusField={handleFocus}
+                    onBlurField={handleBlur}
                     onSubmitName={handleSave}
                   />
 
@@ -178,12 +122,7 @@ export default function EditHabitModal({
                       onPress={handleToggleArchive}
                       activeOpacity={0.8}
                     >
-                      <Text
-                        style={[
-                          styles.archiveButtonText,
-                          habit.archived && styles.unarchiveButtonText,
-                        ]}
-                      >
+                      <Text style={styles.archiveButtonText}>
                         {habit.archived ? "RESTORE" : "ARCHIVE"}
                       </Text>
                     </TouchableOpacity>
@@ -272,23 +211,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 16,
   },
-  fieldLabel: {
-    fontFamily: THEME.fontFamily,
-    fontSize: THEME.type.body,
-    color: THEME.bg,
-    marginBottom: 6,
-    letterSpacing: 0.5,
-  },
-  input: {
-    fontFamily: THEME.fontFamily,
-    fontSize: THEME.type.body,
-    color: THEME.text,
-    backgroundColor: THEME.bg,
-    borderRadius: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 16,
-  },
   archiveSection: {
     padding: 14,
     borderRadius: 6,
@@ -324,9 +246,6 @@ const styles = StyleSheet.create({
   archiveButtonText: {
     fontFamily: THEME.fontFamily,
     fontSize: THEME.type.body,
-    color: THEME.bg,
-  },
-  unarchiveButtonText: {
     color: THEME.bg,
   },
   buttonRow: {
