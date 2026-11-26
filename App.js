@@ -14,13 +14,16 @@ import { useFonts } from "expo-font";
 
 import { THEME } from "./src/theme";
 import { loadHabits, saveHabits } from "./src/utils/storage";
-import { getTodayDateString } from "./src/utils/date";
+import { getTodayDateString, formatFriendlyDate } from "./src/utils/date";
 import HabitCard from "./src/components/HabitCard";
+import CompactHabitCard from "./src/components/CompactHabitCard";
 import EmptyState from "./src/components/EmptyState";
 import AddHabitModal from "./src/components/AddHabitModal";
 import EditHabitModal from "./src/components/EditHabitModal";
+import HabitDetailsModal from "./src/components/HabitDetailsModal";
 import Icon from "./src/components/Icon";
 import FloatingNavbar from "./src/components/FloatingNavbar";
+import WeekStrip from "./src/components/WeekStrip";
 
 export default function App() {
   const [fontsLoaded] = useFonts({
@@ -30,10 +33,16 @@ export default function App() {
   const [habits, setHabits] = useState([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
+  // Selected date for viewing / logging (defaults to Today)
+  const todayStr = useMemo(() => getTodayDateString(), []);
+  const [selectedDate, setSelectedDate] = useState(getTodayDateString());
+
   // Modals and tabs state
   const [currentTab, setCurrentTab] = useState("home");
+  const [habitsFilter, setHabitsFilter] = useState("active");
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState(null);
+  const [detailsHabitId, setDetailsHabitId] = useState(null);
 
   // Web font link fallback for environments without custom index.html
   useEffect(() => {
@@ -73,10 +82,15 @@ export default function App() {
   }, [habits, isLoaded]);
 
   // Add habit
-  const handleAddHabit = useCallback((name) => {
+  const handleAddHabit = useCallback((habitData) => {
+    const payload =
+      typeof habitData === "string" ? { name: habitData } : habitData;
     const newHabit = {
       id: `${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
-      name,
+      name: payload.name,
+      description: payload.description || "",
+      time: payload.time || "",
+      frequency: payload.frequency || { type: "daily" },
       createdAt: getTodayDateString(),
       archived: false,
       history: {},
@@ -101,10 +115,10 @@ export default function App() {
     );
   }, []);
 
-  // Rename a habit
-  const handleRename = useCallback((habitId, newName) => {
+  // Update habit details
+  const handleUpdateHabit = useCallback((habitId, updates) => {
     setHabits((prev) =>
-      prev.map((h) => (h.id === habitId ? { ...h, name: newName } : h)),
+      prev.map((h) => (h.id === habitId ? { ...h, ...updates } : h)),
     );
   }, []);
 
@@ -123,6 +137,10 @@ export default function App() {
     () => habits.filter((h) => h.archived),
     [habits],
   );
+  const detailsHabit = useMemo(
+    () => habits.find((h) => h.id === detailsHabitId) || null,
+    [habits, detailsHabitId],
+  );
 
   const getGreeting = () => {
     const currentHour = new Date().getHours();
@@ -138,26 +156,28 @@ export default function App() {
     return "Good Evening!";
   };
 
-  // Today's friendly header string
-  const todayDisplay = useMemo(() => {
-    const now = new Date();
-    return now
+  // Date calculations based on selectedDate
+  const isViewingToday = selectedDate === todayStr;
+
+  const activeDateObj = useMemo(() => {
+    if (!selectedDate) return new Date();
+    const [y, m, d] = selectedDate.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }, [selectedDate]);
+
+  const dateDisplay = useMemo(() => {
+    return activeDateObj
       .toLocaleDateString(undefined, {
         month: "short",
         year: "numeric",
         weekday: "long",
       })
       .toUpperCase();
-  }, []);
+  }, [activeDateObj]);
 
-  const todayDayDisplay = useMemo(() => {
-    const now = new Date();
-    return now
-      .toLocaleDateString(undefined, {
-        day: "numeric",
-      })
-      .toUpperCase();
-  }, []);
+  const dayNumberDisplay = useMemo(() => {
+    return String(activeDateObj.getDate());
+  }, [activeDateObj]);
 
   return (
     <SafeAreaProvider>
@@ -167,9 +187,25 @@ export default function App() {
         {/* Header */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.greetingText}>{getGreeting()}</Text>
-            <Text style={styles.todayDate}>{todayDisplay}</Text>
-            <Text style={styles.todayDay}>{todayDayDisplay}</Text>
+            <View style={styles.dayRow}>
+              <Text style={styles.todayDay}>{dayNumberDisplay}</Text>
+              {!isViewingToday && (
+                <TouchableOpacity
+                  style={styles.todayBadge}
+                  onPress={() => setSelectedDate(todayStr)}
+                  activeOpacity={0.7}
+                  accessibilityLabel="Return to today"
+                >
+                  <Text style={styles.todayBadgeText}>TODAY ↺</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+            <Text style={styles.todayDate}>{dateDisplay}</Text>
+            <Text style={styles.greetingText}>
+              {isViewingToday
+                ? getGreeting()
+                : `LOGGING FOR ${formatFriendlyDate(selectedDate).toUpperCase()}`}
+            </Text>
           </View>
 
           <View style={styles.headerActions}>
@@ -182,6 +218,15 @@ export default function App() {
             </TouchableOpacity>
           </View>
         </View>
+
+        {/* Week Strip Navigation (Home tab) */}
+        {currentTab === "home" && (
+          <WeekStrip
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            habits={activeHabits}
+          />
+        )}
 
         {/* Main Content */}
         {!isLoaded || !fontsLoaded ? (
@@ -199,39 +244,110 @@ export default function App() {
                 <EmptyState onAddPress={() => setIsAddOpen(true)} />
               ) : (
                 activeHabits.map((habit) => (
-                  <HabitCard
+                  <CompactHabitCard
                     key={habit.id}
                     habit={habit}
+                    selectedDate={selectedDate}
                     onToggleDate={handleToggleDate}
-                    onEdit={(h) => setEditingHabit(h)}
+                    onPress={(h) => setDetailsHabitId(h.id)}
                   />
                 ))
               )
             ) : (
               <View>
-                <View style={styles.tabHeaderSection}>
-                  <Text style={styles.tabSectionTitle}>ARCHIVED HABITS</Text>
-                  <Text style={styles.tabSectionSubtitle}>
-                    {archivedHabits.length} preserved habit
-                    {archivedHabits.length !== 1 ? "s" : ""}
-                  </Text>
-                </View>
-
-                {archivedHabits.length === 0 ? (
-                  <View style={styles.emptyArchiveCard}>
-                    <Text style={styles.emptyArchiveTitle}>NO ARCHIVED HABITS</Text>
-                    <Text style={styles.emptyArchiveText}>
-                      When you archive habits instead of deleting them, they will
-                      safely appear here with all historical dots intact.
+                <View style={styles.habitsHeaderRow}>
+                  <View>
+                    <Text style={styles.tabSectionTitle}>
+                      {habitsFilter === "archived"
+                        ? "ARCHIVED HABITS"
+                        : "ALL HABITS"}
+                    </Text>
+                    <Text style={styles.tabSectionSubtitle}>
+                      {habitsFilter === "archived"
+                        ? `${archivedHabits.length} preserved habit${
+                            archivedHabits.length !== 1 ? "s" : ""
+                          }`
+                        : `${activeHabits.length} active habit${
+                            activeHabits.length !== 1 ? "s" : ""
+                          }`}
                     </Text>
                   </View>
+
+                  <View style={styles.filterPills}>
+                    <TouchableOpacity
+                      style={[
+                        styles.filterPill,
+                        habitsFilter === "active" && styles.filterPillActive,
+                      ]}
+                      onPress={() => setHabitsFilter("active")}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.filterPillText,
+                          habitsFilter === "active" &&
+                            styles.filterPillTextActive,
+                        ]}
+                      >
+                        ACTIVE
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.filterPill,
+                        habitsFilter === "archived" && styles.filterPillActive,
+                      ]}
+                      onPress={() => setHabitsFilter("archived")}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.filterPillText,
+                          habitsFilter === "archived" &&
+                            styles.filterPillTextActive,
+                        ]}
+                      >
+                        ARCHIVED ({archivedHabits.length})
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {habitsFilter === "archived" ? (
+                  archivedHabits.length === 0 ? (
+                    <View style={styles.emptyArchiveCard}>
+                      <Text style={styles.emptyArchiveTitle}>
+                        NO ARCHIVED HABITS
+                      </Text>
+                      <Text style={styles.emptyArchiveText}>
+                        When you archive habits instead of deleting them, they
+                        will safely appear here with all historical dots intact.
+                      </Text>
+                    </View>
+                  ) : (
+                    archivedHabits.map((habit) => (
+                      <HabitCard
+                        key={habit.id}
+                        habit={habit}
+                        selectedDate={selectedDate}
+                        onToggleDate={handleToggleDate}
+                        onEdit={(h) => setEditingHabit(h)}
+                        onPress={(h) => setDetailsHabitId(h.id)}
+                      />
+                    ))
+                  )
+                ) : activeHabits.length === 0 ? (
+                  <EmptyState onAddPress={() => setIsAddOpen(true)} />
                 ) : (
-                  archivedHabits.map((habit) => (
+                  activeHabits.map((habit) => (
                     <HabitCard
                       key={habit.id}
                       habit={habit}
+                      selectedDate={selectedDate}
                       onToggleDate={handleToggleDate}
                       onEdit={(h) => setEditingHabit(h)}
+                      onPress={(h) => setDetailsHabitId(h.id)}
                     />
                   ))
                 )}
@@ -241,10 +357,7 @@ export default function App() {
         )}
 
         {/* Floating Bottom Navbar */}
-        <FloatingNavbar
-          currentTab={currentTab}
-          onSelectTab={setCurrentTab}
-        />
+        <FloatingNavbar currentTab={currentTab} onSelectTab={setCurrentTab} />
 
         {/* Modals */}
         <AddHabitModal
@@ -257,8 +370,16 @@ export default function App() {
           visible={Boolean(editingHabit)}
           habit={editingHabit}
           onClose={() => setEditingHabit(null)}
-          onRename={handleRename}
+          onSave={handleUpdateHabit}
           onToggleArchive={handleToggleArchive}
+        />
+
+        <HabitDetailsModal
+          visible={Boolean(detailsHabit)}
+          habit={detailsHabit}
+          onClose={() => setDetailsHabitId(null)}
+          onToggleDate={handleToggleDate}
+          onEdit={(h) => setEditingHabit(h)}
         />
       </SafeAreaView>
     </SafeAreaProvider>
@@ -287,12 +408,29 @@ const styles = StyleSheet.create({
     fontSize: THEME.type.h5,
     color: THEME.text,
     letterSpacing: 1,
-    marginTop: 2,
   },
   todayDay: {
     fontFamily: THEME.fontFamily,
     fontSize: THEME.type.h1,
     color: THEME.text,
+  },
+  dayRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  todayBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: THEME.accent,
+  },
+  todayBadgeText: {
+    fontFamily: THEME.fontFamily,
+    fontSize: 12,
+    fontWeight: "bold",
+    color: THEME.bg,
+    letterSpacing: 0.5,
   },
   headerActions: {
     flexDirection: "row",
@@ -325,6 +463,40 @@ const styles = StyleSheet.create({
   tabHeaderSection: {
     marginBottom: 16,
     paddingHorizontal: 4,
+  },
+  habitsHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 10,
+    marginBottom: 16,
+    paddingHorizontal: 4,
+  },
+  filterPills: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  filterPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: THEME.text,
+    backgroundColor: "transparent",
+  },
+  filterPillActive: {
+    backgroundColor: THEME.text,
+  },
+  filterPillText: {
+    fontFamily: THEME.fontFamily,
+    fontSize: 11,
+    fontWeight: "bold",
+    color: THEME.text,
+    letterSpacing: 0.5,
+  },
+  filterPillTextActive: {
+    color: THEME.bg,
   },
   tabSectionTitle: {
     fontFamily: THEME.fontFamily,

@@ -1,26 +1,56 @@
-import React from 'react';
-import { View, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, TouchableOpacity, StyleSheet, Platform, Animated } from 'react-native';
 import Home01Icon from '@hugeicons/core-free-icons/Home01Icon';
-import Archive02Icon from '@hugeicons/core-free-icons/Archive02Icon';
+import LayoutDashboardIcon from '@hugeicons/core-free-icons/LayoutDashboardIcon';
 import HugeIcon from './HugeIcon';
 import { THEME } from '../theme';
 
+const TAB_SIZE = 46;
+const TAB_GAP = 16;
+const PADDING_X = 12;
+const PILL_HEIGHT = 62;
+const TAB_STEP = TAB_SIZE + TAB_GAP;
+
+const TABS = [
+  { key: 'home', icon: Home01Icon, label: 'Home' },
+  { key: 'habits', icon: LayoutDashboardIcon, label: 'All Habits' },
+];
+
 export default function FloatingNavbar({ currentTab = 'home', onSelectTab }) {
-  const tabs = [
-    { key: 'home', icon: Home01Icon, label: 'Home' },
-    { key: 'archive', icon: Archive02Icon, label: 'Archive' },
-  ];
+  const activeIndex = Math.max(
+    0,
+    TABS.findIndex((t) => t.key === currentTab)
+  );
+  const slideAnim = useRef(new Animated.Value(activeIndex * TAB_STEP)).current;
+
+  useEffect(() => {
+    Animated.spring(slideAnim, {
+      toValue: activeIndex * TAB_STEP,
+      friction: 16,
+      tension: 180,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [activeIndex, slideAnim]);
 
   return (
     <View style={styles.outerContainer} pointerEvents="box-none">
       <View style={styles.pillContainer}>
-        {tabs.map((tab) => {
+        {/* Sliding orange highlighter */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.activeSlider,
+            { transform: [{ translateX: slideAnim }] },
+          ]}
+        />
+
+        {TABS.map((tab) => {
           const isActive = currentTab === tab.key;
 
           return (
             <TouchableOpacity
               key={tab.key}
-              style={[styles.tabButton, isActive && styles.activeTabButton]}
+              style={styles.tabButton}
               onPress={() => onSelectTab(tab.key)}
               activeOpacity={0.8}
               accessibilityLabel={tab.label}
@@ -52,13 +82,14 @@ const styles = StyleSheet.create({
     zIndex: 999,
   },
   pillContainer: {
+    position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: THEME.text, // #202020 dark background
     borderRadius: 36,
-    height: 62,
-    paddingHorizontal: 12,
-    gap: 16,
+    height: PILL_HEIGHT,
+    paddingHorizontal: PADDING_X,
+    gap: TAB_GAP,
     // Soft floating shadow
     ...Platform.select({
       web: {
@@ -73,15 +104,21 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  tabButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activeTabButton: {
+  activeSlider: {
+    position: 'absolute',
+    left: PADDING_X,
+    top: (PILL_HEIGHT - TAB_SIZE) / 2,
+    width: TAB_SIZE,
+    height: TAB_SIZE,
+    borderRadius: TAB_SIZE / 2,
     backgroundColor: THEME.accent, // #EE6C4D orange circle
   },
+  tabButton: {
+    width: TAB_SIZE,
+    height: TAB_SIZE,
+    borderRadius: TAB_SIZE / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
+  },
 });
-

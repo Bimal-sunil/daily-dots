@@ -7,37 +7,115 @@ import {
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
+  TouchableWithoutFeedback,
+  ScrollView,
+  Keyboard,
+  LayoutAnimation,
   Platform,
+  UIManager,
 } from "react-native";
 import { THEME } from "../theme";
+import { normalizeFrequency } from "../utils/frequency";
+import HabitFormFields from "./HabitFormFields";
+
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 export default function EditHabitModal({
   visible,
   habit,
   onClose,
-  onRename,
+  onSave,
   onToggleArchive,
 }) {
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [time, setTime] = useState("");
+  const [frequency, setFrequency] = useState(() => normalizeFrequency(null));
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
   useEffect(() => {
     if (habit) {
       setName(habit.name || "");
+      setDescription(habit.description || "");
+      setTime(habit.time || "");
+      setFrequency(normalizeFrequency(habit.frequency));
     }
   }, [habit]);
 
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      () => {
+        if (Platform.OS !== "web") {
+          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+          setIsKeyboardVisible(true);
+        }
+      }
+    );
+    const hideSub = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
+      () => {
+        if (Platform.OS !== "web") {
+          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+          setIsKeyboardVisible(false);
+        }
+      }
+    );
+
+    let removeViewport = () => {};
+    if (Platform.OS === "web" && typeof window !== "undefined" && window.visualViewport) {
+      const handleResize = () => {
+        const isKeyboardOpen = window.visualViewport.height < window.innerHeight * 0.82;
+        setIsKeyboardVisible(isKeyboardOpen);
+      };
+      window.visualViewport.addEventListener("resize", handleResize);
+      removeViewport = () => window.visualViewport.removeEventListener("resize", handleResize);
+    }
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+      removeViewport();
+    };
+  }, []);
+
   if (!habit) return null;
 
-  const handleSaveRename = () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    onRename(habit.id, trimmed);
+  const handleClose = () => {
+    Keyboard.dismiss();
+    setIsKeyboardVisible(false);
     onClose();
   };
 
+  const handleWebBlur = () => {
+    if (Platform.OS === "web") {
+      setTimeout(() => {
+        if (!window.visualViewport || window.visualViewport.height >= window.innerHeight * 0.82) {
+          setIsKeyboardVisible(false);
+        }
+      }, 100);
+    }
+  };
+
+  const handleSave = () => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    Keyboard.dismiss();
+    onSave(habit.id, {
+      name: trimmed,
+      description: description.trim(),
+      time: time.trim(),
+      frequency,
+    });
+    handleClose();
+  };
+
   const handleToggleArchive = () => {
+    Keyboard.dismiss();
     onToggleArchive(habit.id);
-    onClose();
+    handleClose();
   };
 
   return (
@@ -45,74 +123,99 @@ export default function EditHabitModal({
       visible={visible}
       animationType="fade"
       transparent
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={styles.overlay}
-      >
-        <View style={styles.modalCard}>
-          <Text style={styles.modalTitle}>EDIT HABIT</Text>
-          <Text style={styles.modalSubtitle}>
-            Rename or archive this habit.
-          </Text>
-
-          <Text style={styles.fieldLabel}>HABIT NAME</Text>
-          <TextInput
-            style={styles.input}
-            value={name}
-            onChangeText={setName}
-            placeholder="Habit name"
-            placeholderTextColor={THEME.text}
-            onSubmitEditing={handleSaveRename}
-            returnKeyType="done"
-          />
-
-          <View style={styles.archiveSection}>
-            <View style={styles.archiveInfo}>
-              <Text style={styles.archiveTitle}>
-                {habit.archived ? "UNARCHIVE HABIT" : "ARCHIVE HABIT"}
-              </Text>
-              <Text style={styles.archiveDesc}>
-                {habit.archived
-                  ? "Restore this habit to your Today screen."
-                  : "Hide from Today screen while preserving all dot history."}
-              </Text>
-            </View>
-            <TouchableOpacity
-              style={[styles.archiveButton]}
-              onPress={handleToggleArchive}
-            >
-              <Text
+      <TouchableWithoutFeedback onPress={handleClose}>
+        <View style={styles.overlay}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            style={styles.keyboardContainer}
+          >
+            <TouchableWithoutFeedback>
+              <View
                 style={[
-                  styles.archiveButtonText,
-                  habit.archived && styles.unarchiveButtonText,
+                  styles.modalCard,
+                  isKeyboardVisible && styles.modalCardLifted,
                 ]}
               >
-                {habit.archived ? "RESTORE" : "ARCHIVE"}
-              </Text>
-            </TouchableOpacity>
-          </View>
+                <ScrollView
+                  bounces={false}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <Text style={styles.modalTitle}>EDIT HABIT</Text>
+                  <Text style={styles.modalSubtitle}>
+                    Update details, schedule, or archive this habit.
+                  </Text>
 
-          <View style={styles.buttonRow}>
-            <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
-              <Text style={styles.cancelText}>CANCEL</Text>
-            </TouchableOpacity>
+                  <HabitFormFields
+                    name={name}
+                    onChangeName={setName}
+                    description={description}
+                    onChangeDescription={setDescription}
+                    time={time}
+                    onChangeTime={setTime}
+                    frequency={frequency}
+                    onChangeFrequency={setFrequency}
+                    onFocusField={() => setIsKeyboardVisible(true)}
+                    onBlurField={handleWebBlur}
+                    onSubmitName={handleSave}
+                  />
 
-            <TouchableOpacity
-              style={[
-                styles.submitButton,
-                (!name.trim() || name.trim() === habit.name) &&
-                  styles.disabledButton,
-              ]}
-              onPress={handleSaveRename}
-              disabled={!name.trim() || name.trim() === habit.name}
-            >
-              <Text style={styles.submitText}>SAVE NAME</Text>
-            </TouchableOpacity>
-          </View>
+                  <View style={styles.archiveSection}>
+                    <View style={styles.archiveInfo}>
+                      <Text style={styles.archiveTitle}>
+                        {habit.archived ? "UNARCHIVE HABIT" : "ARCHIVE HABIT"}
+                      </Text>
+                      <Text style={styles.archiveDesc}>
+                        {habit.archived
+                          ? "Restore this habit to your Today screen."
+                          : "Hide from Today screen while preserving all dot history."}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.archiveButton]}
+                      onPress={handleToggleArchive}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.archiveButtonText,
+                          habit.archived && styles.unarchiveButtonText,
+                        ]}
+                      >
+                        {habit.archived ? "RESTORE" : "ARCHIVE"}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.buttonRow}>
+                    <TouchableOpacity
+                      style={styles.cancelButton}
+                      onPress={handleClose}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.cancelText}>CANCEL</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.submitButton,
+                        !name.trim() && styles.disabledButton,
+                      ]}
+                      onPress={handleSave}
+                      disabled={!name.trim()}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.submitText}>SAVE CHANGES</Text>
+                    </TouchableOpacity>
+                  </View>
+                </ScrollView>
+              </View>
+            </TouchableWithoutFeedback>
+          </KeyboardAvoidingView>
         </View>
-      </KeyboardAvoidingView>
+      </TouchableWithoutFeedback>
     </Modal>
   );
 }
@@ -123,14 +226,38 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(32, 32, 32, 0.65)",
     justifyContent: "center",
     alignItems: "center",
-    padding: 20,
+    paddingHorizontal: 16,
+  },
+  keyboardContainer: {
+    width: "100%",
+    maxWidth: 420,
+    alignItems: "center",
   },
   modalCard: {
     width: "100%",
-    maxWidth: 420,
+    maxHeight: "85%",
     backgroundColor: THEME.cardBg,
     borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: THEME.cardBorder,
     padding: 20,
+    transform: [{ translateY: 0 }],
+    ...Platform.select({
+      web: {
+        transition: "transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1)",
+        boxShadow: "0px 8px 28px rgba(0, 0, 0, 0.35)",
+      },
+      default: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.3,
+        shadowRadius: 10,
+        elevation: 10,
+      },
+    }),
+  },
+  modalCardLifted: {
+    transform: [{ translateY: -105 }],
   },
   modalTitle: {
     fontFamily: THEME.fontFamily,

@@ -3,29 +3,44 @@ import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { calculateStreaks } from "../utils/streak";
 import { getTodayDateString } from "../utils/date";
 import { THEME } from "../theme";
+import { formatFrequencyLabel } from "../utils/frequency";
 import DotGrid from "./DotGrid";
 
-export default function HabitCard({ habit, onToggleDate, onEdit }) {
+export default function HabitCard({
+  habit,
+  selectedDate,
+  onToggleDate,
+  onEdit,
+  onPress,
+}) {
   const todayStr = getTodayDateString();
-  const isDoneToday = Boolean(habit.history && habit.history[todayStr]);
+  const activeDate = selectedDate || todayStr;
+  const isDoneOnDate = Boolean(habit.history && habit.history[activeDate]);
   const { currentStreak, bestStreak } = calculateStreaks(habit.history || {});
 
   return (
     <View style={styles.card}>
       <View style={styles.topRow}>
-        {/* Today check-in button */}
+        {/* Selected date check-in button */}
         <TouchableOpacity
-          style={[styles.checkButton, isDoneToday && styles.checkButtonDone]}
-          onPress={() => onToggleDate(habit.id, todayStr)}
+          style={[styles.checkButton, isDoneOnDate && styles.checkButtonDone]}
+          onPress={() => onToggleDate(habit.id, activeDate)}
           activeOpacity={0.7}
+          accessibilityLabel={`Mark ${habit.name} for ${activeDate}`}
         >
-          <Text style={[styles.checkIcon, isDoneToday && styles.checkIconDone]}>
-            {isDoneToday ? "●" : "○"}
+          <Text style={[styles.checkIcon, isDoneOnDate && styles.checkIconDone]}>
+            {isDoneOnDate ? "●" : "○"}
           </Text>
         </TouchableOpacity>
 
-        {/* Habit info */}
-        <View style={styles.titleContainer}>
+        {/* Habit info (tapping opens details) */}
+        <TouchableOpacity
+          style={styles.titleContainer}
+          onPress={() => onPress && onPress(habit)}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={`View details for ${habit.name}`}
+        >
           <Text style={styles.habitName} numberOfLines={1}>
             {habit.name}
           </Text>
@@ -38,7 +53,20 @@ export default function HabitCard({ habit, onToggleDate, onEdit }) {
               BEST: <Text style={styles.streakValue}>{bestStreak}d</Text>
             </Text>
           </View>
-        </View>
+          <View style={styles.metaRow}>
+            <Text style={styles.metaBadge}>
+              {formatFrequencyLabel(habit.frequency)}
+            </Text>
+            {Boolean(habit.time) && (
+              <Text style={styles.metaTime}>• {habit.time}</Text>
+            )}
+          </View>
+          {Boolean(habit.description) && (
+            <Text style={styles.descriptionText} numberOfLines={2}>
+              {habit.description}
+            </Text>
+          )}
+        </TouchableOpacity>
 
         {/* Action button */}
         <TouchableOpacity
@@ -50,11 +78,15 @@ export default function HabitCard({ habit, onToggleDate, onEdit }) {
         </TouchableOpacity>
       </View>
 
-      {/* 30-Day Dot Matrix */}
-      <DotGrid
-        history={habit.history || {}}
-        onToggleDate={(dateStr) => onToggleDate(habit.id, dateStr)}
-      />
+      {/* Dot Matrix (tapping opens details) */}
+      <TouchableOpacity
+        onPress={() => onPress && onPress(habit)}
+        activeOpacity={0.9}
+        accessibilityRole="button"
+        accessibilityLabel={`View calendar for ${habit.name}`}
+      >
+        <DotGrid history={habit.history || {}} />
+      </TouchableOpacity>
     </View>
   );
 }
@@ -123,6 +155,33 @@ const styles = StyleSheet.create({
     marginHorizontal: 8,
     color: THEME.cardBorder,
     fontSize: THEME.type.body,
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 4,
+  },
+  metaBadge: {
+    fontFamily: THEME.fontFamily,
+    fontSize: 11,
+    color: THEME.accent,
+    fontWeight: "bold",
+    letterSpacing: 0.5,
+  },
+  metaTime: {
+    fontFamily: THEME.fontFamily,
+    fontSize: 11,
+    color: THEME.bg,
+    opacity: 0.85,
+  },
+  descriptionText: {
+    fontFamily: THEME.fontFamily,
+    fontSize: 12,
+    color: THEME.bg,
+    opacity: 0.72,
+    marginTop: 4,
   },
   editButton: {
     paddingHorizontal: 10,
